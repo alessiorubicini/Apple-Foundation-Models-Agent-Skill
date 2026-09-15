@@ -1,11 +1,10 @@
-# Prompt Attachments — WWDC 2026 Beta
+# Prompt Attachments — OS 27
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/analyzing-images-with-multimodal-prompting#Use-built-in-image-analysis-tools
 - https://developer.apple.com/documentation/foundationmodels/attachment
-- https://developer.apple.com/documentation/foundationmodels/attachmentcontent
 - https://developer.apple.com/documentation/foundationmodels/imageattachmentcontent
 - https://developer.apple.com/documentation/foundationmodels/imagereference
 - https://developer.apple.com/documentation/foundationmodels/transcript
@@ -19,7 +18,7 @@ Sources:
 - `Attachment<ImageAttachmentContent>` can be created from `CGImage`, `CIImage`, `CVPixelBuffer`, or an image file URL.
 - `label(_:)` assigns a stable label the prompt can refer to and the model can return.
 - `ImageReference` is `Generable`; use it when structured output needs to refer back to a labeled image.
-- `ImageReference.resolve(in:)` returns the referenced `Transcript.ImageAttachment?` from a transcript.
+- `ImageReference.resolved(in:)` returns the referenced `Transcript.ImageAttachment?` from a transcript.
 - Vision provides built-in FoundationModels tools for image analysis: `BarcodeReaderTool` scans machine-readable codes, and `OCRTool` recognizes text in images.
 
 ## Multimodal Prompt
@@ -27,6 +26,10 @@ Sources:
 ```swift
 import Foundation
 import FoundationModels
+
+enum ImageAnalysisError: Error {
+    case contextLimitExceeded
+}
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 actor ImageCaptioner {
@@ -49,9 +52,7 @@ actor ImageCaptioner {
             let response = try await session.respond(to: prompt)
             return response.content
         } catch LanguageModelError.contextSizeExceeded {
-            throw LanguageModelError.contextSizeExceeded(
-                .init(contextSize: 0, tokenCount: 0, debugDescription: "Create a fresh session before retrying.")
-            )
+            throw ImageAnalysisError.contextLimitExceeded
         }
     }
 }
@@ -59,7 +60,7 @@ actor ImageCaptioner {
 
 ## Built-in Vision Image Analysis Tools
 
-Apple's Vision framework provides beta tools that can be passed directly to `LanguageModelSession(tools:)` for common image-analysis tasks:
+Apple's Vision framework provides OS 27 tools that can be passed directly to `LanguageModelSession(tools:)` for common image-analysis tasks:
 
 - `BarcodeReaderTool` for detecting barcodes and interpreting encoded content.
 - `OCRTool` for extracting text from images.
@@ -79,10 +80,7 @@ actor BarcodeImageAnalyzer {
         guard case .available = SystemLanguageModel.default.availability else { return nil }
         session = LanguageModelSession(
             tools: [
-                BarcodeReaderTool(
-                    name: "barcode-reader",
-                    description: "Scans machine-readable codes in attached images."
-                )
+                BarcodeReaderTool()
             ]
         )
     }
@@ -100,9 +98,7 @@ actor BarcodeImageAnalyzer {
             }
             return response.content
         } catch LanguageModelError.contextSizeExceeded {
-            throw LanguageModelError.contextSizeExceeded(
-                .init(contextSize: 0, tokenCount: 0, debugDescription: "Create a fresh session before retrying.")
-            )
+            throw ImageAnalysisError.contextLimitExceeded
         }
     }
 }
@@ -133,15 +129,19 @@ actor ImageResolver {
     }
 
     func chooseImage(left: URL, right: URL) async throws -> Transcript.ImageAttachment? {
-        let response = try await session.respond(
-            to: Prompt {
-                "Choose the image with the clearer label."
-                Attachment(imageURL: left).label("left")
-                Attachment(imageURL: right).label("right")
-            },
-            generating: ImageChoice.self
-        )
-        return response.content.selectedImage.resolve(in: session.transcript)
+        do {
+            let response = try await session.respond(
+                to: Prompt {
+                    "Choose the image with the clearer label."
+                    Attachment(imageURL: left).label("left")
+                    Attachment(imageURL: right).label("right")
+                },
+                generating: ImageChoice.self
+            )
+            return response.content.selectedImage.resolved(in: session.transcript)
+        } catch LanguageModelError.contextSizeExceeded {
+            throw ImageAnalysisError.contextLimitExceeded
+        }
     }
 }
 ```

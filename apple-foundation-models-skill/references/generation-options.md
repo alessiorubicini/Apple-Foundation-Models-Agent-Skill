@@ -45,7 +45,7 @@ Temperature influences the confidence of the models response.
 * **Lower values**: Make the output more focused, deterministic, and predictable. Ideal for structured generation (`@Generable`) and fact-retrieval.
 * **Higher values**: Introduce more randomness, making the output more creative and varied.
 
-#### `sampling: GenerationOptions.SamplingMode?`
+#### `samplingMode: GenerationOptions.SamplingMode?`
 A sampling strategy for how the model picks tokens when generating a response. The `SamplingMode` controls how a token is selected from the probability distribution.
 * **`.greedy`**: A sampling mode that always chooses the most likely token. This makes the output highly deterministic.
 * **`.random(top: Int, seed: UInt64?)`**: A sampling mode that considers a fixed number of high-probability tokens.
@@ -64,16 +64,17 @@ The maximum number of tokens the model is allowed to produce in its response.
 * **Context Preservation**: Always remember that the combined transcript size is capped at **4 096 tokens**. Limit `maximumResponseTokens` if you need to reserve space in the transcript for future multi-turn interactions.
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/generationoptions
 - https://developer.apple.com/documentation/foundationmodels/contextoptions
 
-- Use `samplingMode`; `sampling` is deprecated.
+- Use mutable `samplingMode` in new code. Apple still documents the OS 26 `sampling` property; it is not marked deprecated.
 - `GenerationOptions.ToolCallingMode` controls whether tool calls are `.allowed`, `.required`, or `.disallowed`.
+- `SamplingMode.kind` and `ToolCallingMode.kind` expose their OS 27 enum representations when code needs to inspect a configured value.
 - `ContextOptions` controls prompt construction details outside token sampling.
 - `ContextOptions.ReasoningLevel` supports `.light`, `.moderate`, `.deep`, and `.custom(String)`.
 - For guided generation, prefer `ContextOptions(includeSchemaInPrompt:)` over older overloads that pass `includeSchemaInPrompt` directly.
@@ -82,7 +83,7 @@ Sources:
 import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
-func betaOptions() -> (GenerationOptions, ContextOptions) {
+func os27Options() -> (GenerationOptions, ContextOptions) {
     let generation = GenerationOptions(
         samplingMode: .greedy,
         temperature: 0.1,

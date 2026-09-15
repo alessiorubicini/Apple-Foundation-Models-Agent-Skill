@@ -1,7 +1,7 @@
 {
 	"name": "apple-foundation-models",
 	"version": "1.0.0",
-	"description": "Expert Apple FoundationModels guidance: SystemLanguageModel, LanguageModelSession, Generable, Tool, adapters, streaming, and GenerationError handling for iOS 26+.",
+	"description": "Expert Apple FoundationModels guidance: SystemLanguageModel, LanguageModelSession, Generable, Tool, adapters, streaming, and error handling across iOS 26+ and OS 27+.",
 	"author": {
 		"name": "Alessio Rubicini"
 	},
@@ -17,7 +17,8 @@
 		"on-device-llm",
 		"generable",
 		"tool-calling",
-		"language-model-session"
+		"language-model-session",
+		"ios27"
 	],
 	"skills": [
 		"./apple-foundation-models-skill"

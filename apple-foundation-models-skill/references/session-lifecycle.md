@@ -11,9 +11,12 @@ WWDC25: [Deep Dive into the Foundation Models Framework](https://developer.apple
 let session = LanguageModelSession()
 
 // Full configuration
+let model = SystemLanguageModel(
+    useCase: .contentTagging,
+    guardrails: .default
+)
 let session = LanguageModelSession(
-    model: SystemLanguageModel(useCase: .contentTagging),
-    guardrails: .default,               // Safety filters — always on; cannot be disabled
+    model: model,
     tools: [WeatherTool(), SearchTool()],
     instructions: {
         """
@@ -29,9 +32,10 @@ let session = LanguageModelSession(
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
 | `model` | `SystemLanguageModel` | `.default` | Use `.contentTagging` for extraction tasks |
-| `guardrails` | `LanguageModelSession.Guardrails` | `.default` | Content filtering — always applied |
 | `tools` | `[any Tool]` | `[]` | Model decides when to invoke tools |
 | `instructions` | `@InstructionsBuilder` closure | none | System prompt; set once per session |
+
+Configure guardrails on `SystemLanguageModel(useCase:guardrails:)`, not on `LanguageModelSession`.
 
 
 ## Instructions
@@ -88,13 +92,11 @@ Button("Send") { Task { await viewModel.send() } }
 
 ## Prewarming
 
-Loads the model into memory without generating a response. Call during idle time to cut first-token latency by up to ~500 ms.
+Loads the resources required by the session without generating a response. Call during idle time to reduce avoidable cold-start work.
 
 ```swift
 .task {
-    do {
-        await session.prewarm()
-    }
+    session.prewarm()
 }
 ```
 
@@ -167,12 +169,12 @@ do {
 }
 ```
 
-Never retry the same session after `.exceededContextWindowSize` — the transcript is permanently full.
+For OS 26 `.exceededContextWindowSize`, create a fresh session. OS 27 permits transcript replacement while the session is idle; trim it before retrying or start a new session.
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/languagemodelsession
@@ -186,8 +188,9 @@ Sources:
 - `properties` exposes `SessionPropertyValues` for dynamic instructions, tools, and profiles.
 - `transcriptErrorHandlingPolicy` controls whether failed requests preserve or revert transcript mutations.
 - Response and stream overloads accept `contextOptions` and `metadata`.
-- `transcript` is mutable in beta; mutate it only when `session.isResponding == false`.
-- With `.preserveTranscript`, failed or canceled responses can leave partial transcript state. Normalize or roll back manually before reusing the session.
+- `transcript` is mutable in OS 27; mutate it only when `session.isResponding == false`.
+- With `.preserveTranscript`, failed or canceled responses can leave partial transcript state. Inspect or normalize that state before reusing the session.
+- OS 27 `LanguageModelSession.Error.concurrentRequests` rejects overlapping requests; `.transcriptMutationWhileResponding` rejects transcript mutation during generation.
 
 ```swift
 import FoundationModels
@@ -213,9 +216,15 @@ actor MetadataSession {
             )
             return response.content
         } catch LanguageModelError.contextSizeExceeded {
-            throw LanguageModelError.contextSizeExceeded(
-                .init(contextSize: 0, tokenCount: 0, debugDescription: "Create a fresh session.")
-            )
+            let transcript = session.transcript
+            var retained = Array(transcript.suffix(8))
+            if transcript.count > retained.count,
+               let first = transcript.first,
+               case .instructions = first {
+                retained.insert(first, at: 0)
+            }
+            session.transcript = Transcript(entries: retained)
+            return (try await session.respond(to: text)).content
         }
     }
 }

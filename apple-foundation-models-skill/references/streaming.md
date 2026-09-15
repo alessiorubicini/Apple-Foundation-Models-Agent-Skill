@@ -9,6 +9,8 @@ For a responsive user experience, particularly with long responses, you should s
 
 Streaming supports both plain text generation and structured output via `@Generable`.
 
+Use `try await stream.collect()` when the caller needs only the completed `Response`; iterate snapshots when intermediate UI state is required.
+
 
 ## Text Streaming
 
@@ -110,10 +112,6 @@ final class ItineraryViewModel {
                 }
             }
             
-            // Once the stream finishes successfully, you can extract the fully 
-            // generated content (if supported by the stream API) or map the complete partial.
-            // (Final mapping logic depends on specific FoundationModels stream termination API).
-            
         } catch {
             // Handle GenerationError
         }
@@ -130,16 +128,16 @@ final class ItineraryViewModel {
 4. **Context Window**: Just like `respond(to:)`, streaming adds to the session's transcript. You must explicitly catch `LanguageModelSession.GenerationError.exceededContextWindowSize` during streaming. If thrown, create a fresh session; do not retry the same session.
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/languagemodelsession
 - https://developer.apple.com/documentation/foundationmodels/languagemodelexecutorgenerationchannel
 
 - `streamResponse` overloads accept `contextOptions` and `metadata`.
-- `ResponseStream.Snapshot` exposes beta `transcriptEntries` and `usage`.
+- `ResponseStream.Snapshot` exposes OS 27 `transcriptEntries` and `usage`.
 - Custom providers stream through `LanguageModelExecutorGenerationChannel`, not `ResponseStream` directly.
 - Executor channel event families are response, reasoning, and tool calls.
 
@@ -148,6 +146,10 @@ import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 actor StreamingAgent {
+    enum Error: Swift.Error {
+        case contextSizeExceeded
+    }
+
     private let session: LanguageModelSession
 
     init?() {
@@ -169,9 +171,7 @@ actor StreamingAgent {
             }
             return latest
         } catch LanguageModelError.contextSizeExceeded {
-            throw LanguageModelError.contextSizeExceeded(
-                .init(contextSize: 0, tokenCount: 0, debugDescription: "Create a fresh session.")
-            )
+            throw Error.contextSizeExceeded
         }
     }
 }

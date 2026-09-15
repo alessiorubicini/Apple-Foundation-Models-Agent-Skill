@@ -2,8 +2,8 @@ name: apple-foundation-models
 version: "1.0.0"
 description: >-
   Expert Apple FoundationModels guidance for on-device LLM sessions,
-  guided generation, tool calling, adapters, streaming, and GenerationError
-  handling (iOS 26 / Swift 6+).
+  guided generation, tool calling, transcripts, providers, streaming, and
+  current error handling across iOS 26+ and OS 27 APIs (Swift 6+).
 author:
   name: Apple Foundation Models Agent Skill contributors
 repository: https://github.com/alessiorubicini/Apple-Foundation-Models-Agent-Skill

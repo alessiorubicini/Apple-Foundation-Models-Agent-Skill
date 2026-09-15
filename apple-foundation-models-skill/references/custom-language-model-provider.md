@@ -1,6 +1,6 @@
-# Custom Language Model Provider — WWDC 2026 Beta
+# Custom Language Model Provider — OS 27
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/languagemodel
@@ -25,7 +25,7 @@ import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct EchoLanguageModel: LanguageModel {
-    let capabilities = LanguageModelCapabilities(capabilities: [.toolCalling])
+    let capabilities = LanguageModelCapabilities([.toolCalling])
     let executorConfiguration = Executor.Configuration(prefix: "Echo")
 
     struct Executor: LanguageModelExecutor {
@@ -53,6 +53,10 @@ struct EchoLanguageModel: LanguageModel {
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 actor EchoAgent {
+    enum Error: Swift.Error {
+        case unsupportedCapability(LanguageModelCapabilities.Capability)
+    }
+
     private let session: LanguageModelSession
 
     init() {
@@ -63,10 +67,8 @@ actor EchoAgent {
         do {
             let response = try await session.respond(to: Prompt(prompt))
             return response.content
-        } catch LanguageModelError.unsupportedCapability {
-            throw LanguageModelError.unsupportedCapability(
-                .init(capability: .vision, debugDescription: "EchoLanguageModel does not accept image attachments.")
-            )
+        } catch LanguageModelError.unsupportedCapability(let context) {
+            throw Error.unsupportedCapability(context.capability)
         }
     }
 }
@@ -76,8 +78,8 @@ actor EchoAgent {
 
 Use typed channel events:
 
-- `.response(entryID:action:)` with actions for text fragments, text replacement, custom segments, attachment segments, metadata, and usage.
-- `.reasoning(entryID:action:)` with actions for reasoning text, signature, metadata, and usage.
+- `.response(entryID:action:)` with actions for text append/replacement, attachment addition/removal, metadata, and usage.
+- `.reasoning(entryID:action:)` with actions for reasoning text append/replacement, signature, metadata, and usage.
 - `.toolCalls(entryID:action:)` with actions for tool call creation, argument fragments, metadata, and usage.
 
 Prefer static convenience actions:

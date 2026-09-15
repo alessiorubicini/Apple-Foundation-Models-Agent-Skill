@@ -13,6 +13,8 @@
 	  "swift",
 	  "ios26",
 	  "xcode26",
+	  "ios27",
+	  "xcode27",
 	  "llm",
 	  "agent-skill"
 	],

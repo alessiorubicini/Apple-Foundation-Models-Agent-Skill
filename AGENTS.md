@@ -33,11 +33,11 @@ This layered approach keeps `SKILL.md` token-efficient (fast to load) while ensu
 
 ### This skill covers
 
-- All public API in the `FoundationModels` framework (iOS 26.0+ stable, iOS 27.0+ beta when explicitly marked)
-- Public WWDC 2026 beta surfaces: prompt attachments, dynamic profiles, session properties, Private Cloud Compute models, custom language model providers, reasoning/context options, and beta error handling
+- All public API in the `FoundationModels` framework (OS 26.0+ baseline and OS 27.0+ additions when explicitly marked)
+- OS 27 surfaces: prompt attachments, dynamic profiles, session properties, Private Cloud Compute models, custom language model providers, reasoning/context options, and the current error taxonomy
 - Concurrency patterns *specific to* `LanguageModelSession` and `Tool`
 - Integration with SwiftUI `@State`, `@Observable`, and `.task`
-- Error handling for `LanguageModelSession.GenerationError` and beta `LanguageModelError`
+- Error handling for OS 26 `LanguageModelSession.GenerationError` and OS 27 error families
 - Performance patterns unique to on-device LLM inference
 
 ### This skill does NOT cover
@@ -59,14 +59,14 @@ These rules must be enforced in every code output:
 |---|---|
 | 1 | Always gate `SystemLanguageModel.default.availability` or `PrivateCloudComputeLanguageModel().availability` before creating a session with that model. |
 | 2 | `LanguageModelSession` must be `@State` or actor-isolated — never a local `let` in a button action. |
-| 3 | Every `session.respond(to:)` / `session.streamResponse(to:)` call must be inside `do/catch` for `LanguageModelSession.GenerationError` on stable APIs or `LanguageModelError` on iOS 27 beta APIs. |
-| 4 | Handle context overflow explicitly (`.exceededContextWindowSize` on stable APIs, `.contextSizeExceeded` on iOS 27 beta APIs) — create a fresh session or truncate transcript. |
+| 3 | Every `session.respond` call and `ResponseStream` iteration must be inside `do/catch`; use OS 26 `GenerationError` only for compatibility and distinguish OS 27 model, provider, session, parsing, and tool errors. |
+| 4 | Handle context overflow explicitly: create a fresh OS 26 session after `.exceededContextWindowSize`; after OS 27 `.contextSizeExceeded`, trim/replace the idle session transcript or create a new session. |
 | 5 | `@Generable` types must be `struct` or `enum`. Classes are not supported. |
-| 6 | `@Guide` constraints must match the property's type (`String` → `.regex`, `Int` → `.count`, enum → `.anyOf`). |
+| 6 | `@Guide` constraints must match the property's type (`String` → `.pattern`/`.anyOf`, numeric → `.range`/`.minimum`/`.maximum`, collection → `.count`). |
 | 7 | `Tool.call(arguments:)` is `async throws` — always propagate errors; never `try?` silently. |
 | 8 | Never block the main actor — use `Task { }` or `.task { }` for all session calls. |
-| 9 | Call `session.prewarm()` during idle time (e.g., `onAppear`), not immediately before `respond`. |
-| 10 | Stable on-device sessions use a **4 096-token** context budget; beta PCC/custom-model code must read `contextSize` dynamically instead of hardcoding this limit. |
+| 9 | Call synchronous `session.prewarm(promptPrefix:)` during idle time, not immediately before `respond`. |
+| 10 | Use `SystemLanguageModel.contextSize` and `try await PrivateCloudComputeLanguageModel.contextSize`; Apple currently documents a 4,096-token on-device session window. |
 
 ---
 
@@ -117,7 +117,7 @@ let response = try await session.respond(to: prompt) // called directly in View.
 Run the meta-skill after new iOS / Xcode releases:
 
 ```
-Use the update-foundation-apis skill and scan for deprecated FoundationModels APIs in iOS 26.5+.
+Use the update-foundation-models-apis skill and scan for deprecated FoundationModels APIs in iOS 27.0+.
 ```
 
 See `.agents/skills/update-foundation-apis.md` for the automated workflow.

@@ -25,7 +25,7 @@ struct ChatView: View {
 
     var body: some View {
         Button("Send") {
-            // 2. session calls must be off the main actor
+            // 2. Start asynchronous generation from the event handler.
             Task { 
                 await sendMessage() 
             }

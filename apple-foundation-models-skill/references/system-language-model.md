@@ -41,19 +41,7 @@ case .unavailable(let reason):
 }
 ```
 
-**Rule**: Never create a `LanguageModelSession` without an `.available` guard. Doing so throws at runtime.
-
-
-## Supported Devices (as of iOS 26.0)
-
-- iPhone 15 Pro, iPhone 15 Pro Max
-- iPhone 16 series (all)
-- iPad with M1 chip or later
-- Mac with Apple Silicon (M1 or later)
-- Apple Vision Pro
-
-Minimum OS: iOS 26.0, macOS 26.0 (Tahoe), visionOS 3.0.  
-Apple Intelligence must be enabled in **Settings > Apple Intelligence & Siri**.
+**Rule**: Gate session creation and generation UI on `.available`; map unavailable reasons to an app state.
 
 
 ## Supported Languages
@@ -69,9 +57,9 @@ guard supported.contains(Locale.current.language) else {
 ```
 
 
-## Use-Case Adapters
+## Use Cases
 
-| Adapter | Best for |
+| Use case | Best for |
 |---|---|
 | `.default` | Free-form generation, Q&A, summarization, creative content, dialog |
 | `.contentTagging` | Topic tagging, entity extraction, classification, semantic labeling |
@@ -88,21 +76,23 @@ Apple explicitly warns against these use cases:
 - Real-time data (use `Tool` calling to inject live data)
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel
 - https://developer.apple.com/documentation/foundationmodels/languagemodel
 - https://developer.apple.com/documentation/foundationmodels/languagemodelcapabilities
 
-- Prefer `SystemLanguageModel(useCase:guardrails:)`; `SystemLanguageModel.Adapter` is deprecated in iOS 26.4 and obsoleted in iOS 27.
+- Configure specialized behavior with `SystemLanguageModel(useCase:guardrails:)`.
 - `SystemLanguageModel.Guardrails` exposes `.default` and `.permissiveContentTransformations`.
 - `contextSize` is public; use it instead of hardcoding `4096`.
 - `tokenCount(for:)` is available for prompts, instructions, tools, schemas, and transcript entries on iOS 26.4+.
-- In iOS 27 beta, `SystemLanguageModel` conforms to `LanguageModel` and exposes `capabilities` plus `executorConfiguration`.
+- In iOS 27, `SystemLanguageModel` conforms to `LanguageModel` and gains that protocol's `capabilities` and executor integration.
 - `SystemLanguageModel.Error.assetsUnavailable(_:)` replaces the deprecated `LanguageModelSession.GenerationError.assetsUnavailable`.
+- `variant` reports the active `SystemLanguageModel.Variant`. Current documented variants are `.core3` and `.coreAdvanced3`; use `displayName` only for user-facing presentation.
+- The system model changes with OS updates. Re-run prompt evaluations and version prompts by OS availability when output changes materially.
 
 ```swift
 import FoundationModels

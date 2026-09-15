@@ -1,6 +1,6 @@
-# Dynamic Profiles — WWDC 2026 Beta
+# Dynamic Profiles — OS 27
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/dynamicinstructions
@@ -13,7 +13,7 @@ Sources:
 ## API Surface
 
 - `DynamicInstructions` describes instructions and tool availability that can be recomputed from session state.
-- `DynamicInstructionsBuilder` accepts `Instructions`, tools, arrays of tools, conditionals, optionals, and `DynamicInstructions.ForEach`.
+- `DynamicInstructionsBuilder` accepts `Instructions`, tools, tool arrays, conditionals, optionals, and `DynamicInstructions.ForEach`; its public support types include `AnyDynamicInstructions`, `ConditionalDynamicInstructions`, `TupleDynamicInstructions`, and `EmptyDynamicInstructions`.
 - `LanguageModelSession.Profile` wraps dynamic instructions into a profile.
 - `LanguageModelSession.DynamicProfile` composes profiles and profile modifiers.
 - `LanguageModelSession.DynamicProfileModifier` creates reusable wrappers for profile content.
@@ -34,19 +34,20 @@ Use profile modifiers to adjust invocation behavior without rebuilding the whole
 - `historyTransform(_:)`
 - `transcriptErrorHandlingPolicy(_:)`
 - `onPrompt(perform:)`
+- `onReasoning(perform:)`
 - `onResponse(perform:)`
 - `onToolCall(perform:)`
 - `onToolOutput(perform:)`
 - `onActivate(perform:)`
 - `onDeactivate(perform:)`
 
-`inputFilter(_:)` exists in the beta SDK but is deprecated in favor of `historyTransform(_:)`.
+Direct request options take precedence over subprofile modifiers, and the nearest subprofile modifier takes precedence over an outer dynamic-profile default. Lifecycle callbacks accumulate across nested profiles instead of overriding one another.
 
 ## Agentic Patterns
 
 - Baton-pass: profiles share one transcript; a tool changes the active profile state, and the receiving profile completes the final response.
 - Phone-a-friend: a tool creates a short-lived `LanguageModelSession` with its own profile and isolated transcript, returns its result as tool output, and the parent profile gives the final response.
-- FoundationModelsUtilities is an optional open-source package for reusable dynamic-profile components such as history-window modifiers, completed-tool-call dropping, and procedural `Skills` dynamic instructions. Verify package API before emitting code.
+- Apple's Foundation Models updates page links FoundationModelsUtilities as an optional open-source collection of building blocks. Load that package's own documentation before emitting package-specific APIs.
 
 ## Transcript Management
 
@@ -126,6 +127,7 @@ actor CraftAgent {
 
     init?() {
         guard case .available = SystemLanguageModel.default.availability else { return nil }
+        guard case .available = PrivateCloudComputeLanguageModel().availability else { return nil }
         session = LanguageModelSession(profile: CraftProfile())
     }
 }

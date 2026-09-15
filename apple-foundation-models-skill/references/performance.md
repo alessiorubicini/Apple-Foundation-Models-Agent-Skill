@@ -4,29 +4,16 @@
 Source: `FoundationModels` framework, iOS 26.0+
 
 
-## Core Architecture & Hardware Footprint
+## Measurement Boundary
 
-Understanding the physical constraints of the on-device model is critical for building responsive applications without degrading overall system performance.
-
-
-
-* **Model Size**: The default Apple Intelligence model operates with ~3B parameters and uses 2-bit quantization.
-* **Memory Usage**: When loaded into memory, the model consumes approximately **1.2 GB of RAM**.
-* **KV-Cache Optimization**: The system shares the KV-cache across blocks, which results in a ~38% memory reduction compared to standard caching techniques.
-* **Execution Context**: The model runs via an OS Daemon (Apple Intelligence Daemon) utilizing the Neural Engine, GPU, and CPU dynamically.
-* **App Lifecycle**: The model is automatically paused and unloaded by the OS when your app goes into the background to preserve system resources.
+Do not hardcode model size, memory footprint, or latency targets. Measure the actual device, OS, model variant, prompt, transcript, and tool path with the Foundation Models instrument. It reports request latency, prompt/model output, tool activity, token usage, and cache behavior.
 
 
 ## Latency & Prewarming
 
-First-token latency (the time it takes for the model to start generating the first word of its response) is heavily dependent on whether the model is already loaded into RAM.
-
-* **Cold Start**: ~500 ms latency on A18-class hardware.
-* **Prewarmed**: <150 ms latency on A18-class hardware.
+Prewarming loads the resources required by a session before a request. It reduces avoidable cold-start work but does not provide a fixed latency guarantee.
 
 ### Using `prewarm()` Correctly
-
-To achieve the <150 ms latency target, you must explicitly tell the OS to load the model into memory *before* the user requests generation.
 
 **The Invariant**: Call `session.prewarm()` during idle time, such as in `.onAppear` or a `.task` modifier. Do **not** call it immediately before `respond()`.
 
@@ -51,7 +38,7 @@ struct MagicComposeView: View {
         }
         .task {
             // DO THIS: Prewarm during idle time when the view loads
-            await session.prewarm()
+            session.prewarm()
         }
     }
     
@@ -75,9 +62,9 @@ If you exceed this limit, the framework throws `LanguageModelSession.GenerationE
 5.  **Restart Sessions Proactively**: If building a long-running chat UI, monitor the conversation length and proactively summarize the transcript to start a fresh `LanguageModelSession` before hitting the overflow error.
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel
@@ -85,7 +72,7 @@ Sources:
 - https://developer.apple.com/documentation/foundationmodels/languagemodelsession
 - Apple WWDC 2026 session: Build agentic app experiences with the Foundation Models framework
 
-- Use `SystemLanguageModel.contextSize` and `try await PrivateCloudComputeLanguageModel.contextSize`; do not hardcode context size for beta APIs.
+- Use `SystemLanguageModel.contextSize` and `try await PrivateCloudComputeLanguageModel.contextSize`; do not copy a context size into control flow.
 - Use `SystemLanguageModel.tokenCount(for:)` to budget prompts, instructions, tools, schemas, and transcript entries before generation.
 - `LanguageModelSession.usage` and response/stream `usage` expose input, cached input, output, reasoning token counts, and metadata.
 - Private Cloud Compute may have a different context size from the on-device model.

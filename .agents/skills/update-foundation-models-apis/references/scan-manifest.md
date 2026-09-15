@@ -1,13 +1,13 @@
 # Foundation Models documentation scan manifest
 
-Use with Sosumi MCP (`searchAppleDocumentation`, `fetchAppleDocumentation`) or raw HTTP fetch to `tutorials/data`.
+Use with apple-doc-mcp after selecting `doc://com.apple.documentation/documentation/FoundationModels`.
 
 ---
 
 ## Module root
 
-- **Seed JSON:** `/documentation/foundationmodels.json`
-- **Landing:** `/documentation/foundationmodels`
+- **Seed:** `documentation/FoundationModels`
+- **Release notes:** `documentation/Updates/FoundationModels`
 
 ---
 
@@ -18,9 +18,19 @@ Use with Sosumi MCP (`searchAppleDocumentation`, `fetchAppleDocumentation`) or r
 - `/documentation/foundationmodels/generable`
 - `/documentation/foundationmodels/tool`
 - `/documentation/foundationmodels/generationoptions`
+- `/documentation/foundationmodels/contextoptions`
+- `/documentation/foundationmodels/transcript`
+- `/documentation/foundationmodels/languagemodelerror`
+- `/documentation/foundationmodels/languagemodel`
+- `/documentation/foundationmodels/languagemodelcapabilities`
+- `/documentation/foundationmodels/languagemodelexecutor`
+- `/documentation/foundationmodels/languagemodelexecutorgenerationrequest`
+- `/documentation/foundationmodels/languagemodelexecutorgenerationchannel`
+- `/documentation/foundationmodels/privatecloudcomputelanguagemodel`
+- `/documentation/foundationmodels/dynamicinstructions`
+- `/documentation/foundationmodels/languagemodelsession/dynamicprofile`
 - `/documentation/foundationmodels/languagemodelsession/generationerror`
 - `/documentation/foundationmodels/languagemodelsession/toolcallerror`
-- `/documentation/foundationmodels/systemlanguagemodel/adapter`
 
 ---
 
@@ -31,13 +41,21 @@ Use with Sosumi MCP (`searchAppleDocumentation`, `fetchAppleDocumentation`) or r
 
 ---
 
-## Search queries (broad discovery)
+## Root categories to reconcile
 
-- `Foundation Models LanguageModelSession`
-- `Foundation Models SystemLanguageModel`
-- `Foundation Models Generable macro`
-- `Foundation Models Tool Sendable`
-- `Foundation Models adapter Background Assets`
+- Essentials
+- Sessions and prompts
+- Session transcripts
+- Prompt attachments
+- Dynamic profiles
+- Structured output
+- Tools
+- System language model
+- Private Cloud Compute
+- Custom language model provider
+- Custom session properties
+- Safety
+- Performance and evaluation
 
 ---
 
@@ -51,9 +69,10 @@ Use with Sosumi MCP (`searchAppleDocumentation`, `fetchAppleDocumentation`) or r
 
 ## Version bump protocol
 
-When Apple ships **26.5+**:
+When Apple ships a new OS/Xcode release:
 
 1. Re-run full BFS crawl.
 2. Diff `introducedAt` / `deprecated` flags inside JSON metadata.
-3. Append a section to release-notes reference or create `ios-26-5-release-notes.md`.
-4. Update SKILL.md “iOS 26 family” wording only with verified marketing/OS strings from Apple.
+3. Update the matching OS delta reference.
+4. Update `SKILL.md` availability language only from retrieved Apple metadata.
+5. Perform the required second category/closure pass before delivery.

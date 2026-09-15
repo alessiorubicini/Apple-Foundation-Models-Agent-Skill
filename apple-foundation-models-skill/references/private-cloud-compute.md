@@ -1,9 +1,12 @@
-# Private Cloud Compute — WWDC 2026 Beta
+# Private Cloud Compute — OS 27
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/privatecloudcomputelanguagemodel
+- https://developer.apple.com/documentation/foundationmodels/privatecloudcomputelanguagemodel/quotausage-swift.struct
+- https://developer.apple.com/documentation/foundationmodels/privatecloudcomputelanguagemodel/quotausage-swift.struct/limitincreasesuggestion-swift.property
+- https://developer.apple.com/documentation/foundationmodels/privatecloudcomputelanguagemodel/quotausage-swift.struct/limitincreasesuggestion-swift.struct
 - https://developer.apple.com/documentation/foundationmodels/privatecloudcomputelanguagemodel/error
 - https://developer.apple.com/documentation/foundationmodels/languagemodel
 - https://developer.apple.com/documentation/foundationmodels/languagemodelsession
@@ -15,10 +18,50 @@ Sources:
 - `availability` returns `.available` or `.unavailable(_:)`.
 - `isAvailable` is a convenience Boolean.
 - `quotaUsage` exposes current usage state, limit status, reset date, and optional limit-increase suggestion.
+- `QuotaUsage.status` is `.belowLimit(_:)` or `.limitReached(_)`; the below-limit payload exposes `isApproachingLimit`.
+- `PrivateCloudComputeLanguageModel.QuotaUsage.isLimitReached` is a Boolean indicating whether the usage limit has been reached.
+- `PrivateCloudComputeLanguageModel.QuotaUsage.limitIncreaseSuggestion` is an optional `LimitIncreaseSuggestion` the user can act on to increase quota.
+- `PrivateCloudComputeLanguageModel.QuotaUsage.LimitIncreaseSuggestion.show()` presents Apple's limit-increase flow to the user.
 - `contextSize` is async throwing and returns the model's supported token context size.
 - `supportedLanguages` and `supportsLocale(_:)` mirror language support checks for the PCC model.
 - `PrivateCloudComputeLanguageModel.Error` includes `.networkFailure(_:)`, `.quotaLimitReached(_:)`, and `.serviceUnavailable(_:)`.
 - Apps need the `com.apple.developer.private-cloud-compute` entitlement to use PCC.
+
+## Quota Inspection
+
+Inspect `model.quotaUsage` before starting expensive PCC requests. Treat quota inspection as a product-state check, not as request recovery after work has already been submitted.
+
+```swift
+import Foundation
+import FoundationModels
+
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
+struct PCCQuotaState {
+    let isLimitReached: Bool
+    let isApproachingLimit: Bool
+    let resetDate: Date?
+    let limitIncreaseSuggestion: PrivateCloudComputeLanguageModel.QuotaUsage.LimitIncreaseSuggestion?
+}
+
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
+func inspectPCCQuota(for model: PrivateCloudComputeLanguageModel) -> PCCQuotaState {
+    let quota = model.quotaUsage
+    let isApproachingLimit = if case .belowLimit(let state) = quota.status {
+        state.isApproachingLimit
+    } else {
+        false
+    }
+
+    return PCCQuotaState(
+        isLimitReached: quota.isLimitReached,
+        isApproachingLimit: isApproachingLimit,
+        resetDate: quota.resetDate,
+        limitIncreaseSuggestion: quota.limitIncreaseSuggestion
+    )
+}
+```
+
+Present `limitIncreaseSuggestion.show()` only in direct response to a user action, such as tapping an "Increase Limit" button. Do not invoke it automatically from an actor, background task, retry loop, or error handler.
 
 ## Example
 
@@ -28,6 +71,12 @@ import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 actor CloudSummarizer {
+    enum Error: Swift.Error {
+        case quotaLimitReached(resetDate: Date?)
+        case serviceUnavailable
+        case contextSizeExceeded
+    }
+
     private let model: PrivateCloudComputeLanguageModel
     private let session: LanguageModelSession
 
@@ -41,17 +90,9 @@ actor CloudSummarizer {
     }
 
     func summarize(_ text: String) async throws -> String {
-        if model.quotaUsage.isLimitReached {
-            if let suggestion = model.quotaUsage.limitIncreaseSuggestion {
-                suggestion.show()
-            }
-            throw PrivateCloudComputeLanguageModel.Error.quotaLimitReached(
-                .init(
-                    limitIncreaseSuggestion: model.quotaUsage.limitIncreaseSuggestion,
-                    resetDate: model.quotaUsage.resetDate,
-                    debugDescription: "PCC quota reached."
-                )
-            )
+        let quota = model.quotaUsage
+        if quota.isLimitReached {
+            throw Error.quotaLimitReached(resetDate: quota.resetDate)
         }
 
         _ = try await model.contextSize
@@ -64,13 +105,9 @@ actor CloudSummarizer {
             )
             return response.content
         } catch PrivateCloudComputeLanguageModel.Error.serviceUnavailable {
-            throw PrivateCloudComputeLanguageModel.Error.serviceUnavailable(
-                .init(debugDescription: "Private Cloud Compute is temporarily unavailable.")
-            )
+            throw Error.serviceUnavailable
         } catch LanguageModelError.contextSizeExceeded {
-            throw LanguageModelError.contextSizeExceeded(
-                .init(contextSize: 0, tokenCount: 0, debugDescription: "Prompt exceeded PCC context size.")
-            )
+            throw Error.contextSizeExceeded
         }
     }
 }

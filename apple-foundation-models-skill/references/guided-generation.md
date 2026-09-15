@@ -61,7 +61,7 @@ Provides hints or constraints for individual properties.
     @Guide(.count(3))
     let topActors: [String]          // Always generates exactly 3 elements
 
-    @Guide(.regex(#"\d{4}"#))
+    @Guide(.pattern(#/\d{4}/#))
     let releaseYear: String          // Constrained to 4-digit year
 }
 ```
@@ -73,7 +73,7 @@ Provides hints or constraints for individual properties.
 | `description:` | Free-form natural language hint to the model |
 | `.anyOf([...])` | Constrain to an explicit set of string values |
 | `.count(n)` | Fix array length to exactly `n` elements |
-| `.regex(pattern)` | Constrain `String` output to match a regex pattern |
+| `.pattern(regex)` | Constrain `String` output to match a Swift regex |
 
 
 ## Calling respond with a Generable Type
@@ -103,23 +103,26 @@ let response = try await session.respond(
 Build schemas at runtime when the output structure is not known at compile time.
 
 ```swift
-var builder = DynamicGenerationSchema.Builder(name: "Riddle")
-builder.addProperty(
-    name: "question",
-    schema: DynamicGenerationSchema(type: String.self)
-)
-builder.addProperty(
-    name: "answers",
-    schema: DynamicGenerationSchema(
-        arrayOf: DynamicGenerationSchema(referenceTo: "Answer")
-    )
+let answer = DynamicGenerationSchema(
+    name: "Answer",
+    properties: [
+        .init(name: "text", schema: .init(type: String.self)),
+        .init(name: "isCorrect", schema: .init(type: Bool.self))
+    ]
 )
 
-var answerBuilder = DynamicGenerationSchema.Builder(name: "Answer")
-answerBuilder.addProperty(name: "text", schema: DynamicGenerationSchema(type: String.self))
-answerBuilder.addProperty(name: "isCorrect", schema: DynamicGenerationSchema(type: Bool.self))
+let riddle = DynamicGenerationSchema(
+    name: "Riddle",
+    properties: [
+        .init(name: "question", schema: .init(type: String.self)),
+        .init(
+            name: "answers",
+            schema: .init(arrayOf: .init(referenceTo: "Answer"))
+        )
+    ]
+)
 
-let schema = builder.build(supporting: [answerBuilder.build()])
+let schema = try GenerationSchema(root: riddle, dependencies: [answer])
 let response = try await session.respond(to: prompt, schema: schema)
 ```
 
@@ -154,3 +157,15 @@ nonisolated struct PartiallyGenerated: Identifiable, ConvertibleFromGeneratedCon
 ```
 
 You do not interact with these directly in normal usage.
+
+## OS 27 Updates
+
+Sources:
+- https://developer.apple.com/documentation/foundationmodels/generable(name:description:representnilexplicitlyingeneratedcontent:)
+- https://developer.apple.com/documentation/foundationmodels/generationschema/name
+- https://developer.apple.com/documentation/foundationmodels/generatedcontent/parsingerror
+
+- Use `@Generable(name:description:representNilExplicitlyInGeneratedContent:)` when the generated schema needs an explicit stable name.
+- `GenerationSchema.name` exposes that name.
+- Catch `GeneratedContent.ParsingError` for raw generated content that cannot be converted; it carries `rawContent`, `underlyingError`, and `debugDescription`.
+- In transcript code, use `Transcript.StructuredSegment.schemaName` and `init(id:schemaName:content:)`; `source` and `init(id:source:content:)` are deprecated in OS 27.

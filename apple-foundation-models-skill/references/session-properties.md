@@ -1,6 +1,6 @@
-# Session Properties — WWDC 2026 Beta
+# Session Properties — OS 27
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/sessionpropertykey
@@ -15,7 +15,6 @@ Sources:
 - `SessionPropertyEntry()` is the public macro for adding typed entries to `SessionPropertyValues`.
 - `SessionPropertyValues` stores session-scoped values and exposes subscript access for custom keys.
 - `SessionPropertyValues.history` exposes transcript history.
-- `SessionPropertyValues.rootDynamicInstructions` exposes root dynamic instructions.
 - `LanguageModelSession.SessionProperty` is a property wrapper over a key path into `SessionPropertyValues`.
 - `SessionProperty` is typealiased on `DynamicInstructions`, `Tool`, `DynamicProfile`, and `DynamicProfileModifier`.
 
@@ -88,7 +87,6 @@ struct LocalizedInstructions: DynamicInstructions {
 ## Correctness Rules
 
 - Define session property entries in `SessionPropertyValues` extensions with `@SessionPropertyEntry`.
-- Keep values `Sendable` when accessed across session/tool/profile boundaries.
 - Set session properties immediately after session creation and before the first request that depends on them.
-- Do not store secrets or long documents in session properties; they can affect prompt construction and token usage.
+- Session properties are app-managed state; they affect a request only when dynamic instructions, profiles, modifiers, or tools read them.
 - Prefer session properties over rebuilding a `LanguageModelSession` when only runtime profile state changes.

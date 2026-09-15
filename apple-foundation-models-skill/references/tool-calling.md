@@ -55,25 +55,20 @@ struct WeatherTool: Tool {
 
 ## Providing Tools to a Session
 
-Tools are injected when initializing `LanguageModelSession` or through `DynamicInstructions` / `Profile` builders. The model decides when to invoke tools unless beta `toolCallingMode` overrides that behavior.
-
-
-## Observing Execution: `ToolExecutionDelegate`
-
-Assign a `ToolExecutionDelegate` when UI needs progress state for tool execution. Keep delegate work short and actor-safe.
+Tools are injected when initializing `LanguageModelSession` or through `DynamicInstructions` / `Profile` builders. The model decides when to invoke tools unless OS 27 `toolCallingMode` overrides that behavior.
 
 
 ## Best Practices & Invariants
 
 * **Token Budget**: Limit the number of tools provided. All input to the model, including the schemas for `Tool` types, contributes to the combined input + output budget of 4 096 tokens.
-* **Prompt Integration**: If a tool is *always* required for a task, do not use Tool Calling. Instead, fetch the data yourself and inject it directly into the prompt before generating.
-* **Arguments Constraints**: Use `@Guide` on your `@Generable` properties to constrain output at the token level. Match the property type: `String` → `.regex` or `description:`, enum → `.anyOf(cases)`.
-* **Error Propagation**: Always propagate errors from `Tool.call`. The framework handles the failure gracefully, often allowing the model to inform the user it couldn't retrieve the data rather than crashing. Do not use optional-try to silence failures.
+* **Required Calls**: On OS 27, use `.required` when the model must generate tool arguments. Change the mode to `.allowed` or `.disallowed` after the required call when the model must then produce a final response.
+* **Arguments Constraints**: Use `@Guide` on `@Generable` properties with a matching type: `String` → `.pattern` or `.anyOf`, numeric → `.range`/`.minimum`/`.maximum`, collection → `.count`.
+* **Error Propagation**: Propagate errors from `Tool.call` and catch `LanguageModelSession.ToolCallError` at the session call site. Return a failure string only when it should become ordinary tool output visible to the model.
 
 
-## WWDC 2026 Beta Updates
+## OS 27 Updates
 
-WWDC 2026 Beta: APIs require Xcode 27 beta and iOS 27.0 / macOS 27.0 / visionOS 27.0 / watchOS 27.0 beta unless noted. Always guard usage with `@available` or `#available` and verify against current Apple documentation before shipping.
+OS 27 APIs require iOS 27.0, macOS 27.0, visionOS 27.0, or watchOS 27.0 unless noted. Guard them with `@available` or `#available` when supporting older releases.
 
 Sources:
 - https://developer.apple.com/documentation/foundationmodels/tool
@@ -85,7 +80,6 @@ Sources:
 - `GenerationOptions.ToolCallingMode.allowed` lets the model decide whether to call tools.
 - `GenerationOptions.ToolCallingMode.required` requires a tool call when tools are available.
 - `GenerationOptions.ToolCallingMode.disallowed` suppresses tool calls for a request/profile.
-- `AnyTool` type-erases a tool in the beta SDK.
 - When tool calling is `.required`, the model can remain in a tool-call loop; provide an exit condition such as a profile-state switch, conditional tool-calling mode, or a final-answer tool that deliberately aborts control flow.
 
 ## Agentic Orchestration
@@ -136,6 +130,8 @@ struct TitleProfile: LanguageModelSession.DynamicProfile {
 
 struct ModelUnavailable: Error {}
 
+struct ChildContextExceeded: Error {}
+
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct PhoneFriendTool: Tool {
     let name = "generate_title"
@@ -146,8 +142,11 @@ struct PhoneFriendTool: Tool {
             throw ModelUnavailable()
         }
         let child = LanguageModelSession(profile: TitleProfile())
-        let response = try await child.respond(to: Prompt(arguments.concept))
-        return response.content
+        do {
+            return (try await child.respond(to: Prompt(arguments.concept))).content
+        } catch LanguageModelError.contextSizeExceeded {
+            throw ChildContextExceeded()
+        }
     }
 }
 ```
