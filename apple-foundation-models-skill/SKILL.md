@@ -1,6 +1,6 @@
 ---
 name: apple-foundation-models-skill
-description: Develop, debug, or review Swift code that directly uses Apple's FoundationModels framework, including APIs introduced in OS 27. Use when a task involves LanguageModelSession, SystemLanguageModel, guided generation with @Generable or @Guide, tool calling, streaming, transcripts, prompt attachments, dynamic profiles, session properties, Private Cloud Compute, or custom model providers. Do not use for general Swift, SwiftUI, or concurrency work; Core ML or model training; Apple Intelligence product questions; or third-party LLM SDKs.
+description: Develop, debug, or review Swift code using Apple's FoundationModels framework (OS 26/27+). Covers LanguageModelSession, SystemLanguageModel, @Generable, @Guide, Tool, streaming, transcripts, prompt attachments, dynamic profiles, session properties, Private Cloud Compute, and custom providers.
 ---
 
 # Apple Foundation Models Skill
